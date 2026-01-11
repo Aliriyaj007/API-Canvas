@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Canvas • HTTP Client & API Explorer</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔧</text></svg>">
+    <style>
+        /* ===== CSS RESET & BASE ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            /* Default theme (Light) */
+            --primary: #1a73e8;
+            --primary-dark: #0d62d9;
+            --surface: #ffffff;
+            --surface-elevated: #f8f9fa;
+            --background: #f5f7fa;
+            --text-primary: #202124;
+            --text-secondary: #5f6368;
+            --text-tertiary: #9aa0a6;
+            --border: #dadce0;
+            --success: #34a853;
+            --warning: #f9ab00;
+            --error: #d93025;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.12);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+            --radius-sm: 4px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --transition: 150ms ease;
+            --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            --font-mono: 'SF Mono', 'Roboto Mono', 'Courier New', monospace;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--background);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* ===== LAYOUT ===== */
+        .app-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 1rem;
+            min-height: 100vh;
+        }
+
+        .app-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1rem;
+        }
+
+        @media (min-width: 1200px) {
+            .main-content {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface-elevated);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow: auto;
+            padding: 1rem;
+        }
+
+        /* ===== FORM CONTROLS ===== */
+        .input-row {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+            align-items: center;
+        }
+
+        select, input, button, textarea {
+            font-family: inherit;
+            font-size: 14px;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            color: var(--text-primary);
+        }
+
+        select:focus, input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.1);
+        }
+
+        .url-input {
+            flex: 1;
+            font-family: var(--font-mono);
+            font-size: 13px;
+        }
+
+        .method-select {
+            width: 100px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            font-weight: 500;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 8px 16px;
+            cursor: pointer;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--surface-elevated);
+        }
+
+        .btn-success {
+            background: var(--success);
+        }
+
+        .btn-success:hover {
+            background: #2e9445;
+        }
+
+        /* ===== TABS ===== */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 1rem;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 8px 16px;
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 14px;
+        }
+
+        .tab:hover {
+            color: var(--text-primary);
+        }
+
+        .tab.active {
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* ===== KEY-VALUE EDITORS ===== */
+        .key-value-pair {
+            display: grid;
+            grid-template-columns: 1fr 2fr auto;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .body-editor {
+            width: 100%;
+            min-height: 150px;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            color: var(--text-primary);
+            resize: vertical;
+        }
+
+        /* ===== RESPONSE DISPLAY ===== */
+        .response-status {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            border-radius: var(--radius-sm);
+            margin-bottom: 1rem;
+            background: var(--surface-elevated);
+        }
+
+        .status-code {
+            padding: 2px 8px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .status-success { background: #d4edda; color: #155724; }
+        .status-redirect { background: #d1ecf1; color: #0c5460; }
+        .status-client-error { background: #f8d7da; color: #721c24; }
+        .status-server-error { background: #f5c6cb; color: #721c24; }
+
+        .response-body {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            background: var(--surface-elevated);
+            padding: 1rem;
+            border-radius: var(--radius-sm);
+            max-height: 300px;
+            overflow: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* ===== TEMPLATE LIBRARY ===== */
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .template-card {
+            background: var(--surface-elevated);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 0.75rem;
+            cursor: pointer;
+        }
+
+        .template-card:hover {
+            border-color: var(--primary);
+        }
+
+        .template-method {
+            display: inline-block;
+            padding: 2px 8px;
+            background: var(--primary);
+            color: white;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        /* ===== UTILITY ===== */
+        .hidden {
+            display: none !important;
+        }
+
+        .spacer {
+            flex: 1;
+        }
+
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 1rem;
+            right: 1rem;
+            padding: 12px 16px;
+            background: var(--surface);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-md);
+            border-left: 3px solid var(--primary);
+            z-index: 1000;
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .app-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .header-controls {
+                justify-content: center;
+            }
+            
+            .key-value-pair {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div>
+                <h1>🔧 API Canvas</h1>
+                <p style="font-size: 0.875rem; color: var(--text-secondary);">HTTP Client & API Explorer</p>
+            </div>
+            
+            <div class="header-controls">
+                <select id="themeSelector" class="method-select">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="midnight">Midnight</option>
+                    <option value="emerald">Emerald</option>
+                </select>
+                
+                <button id="settingsBtn" class="btn btn-secondary">Settings</button>
+                <button id="guideBtn" class="btn btn-secondary">Guide</button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Request Builder -->
+            <section class="panel">
+                <div class="panel-header">
+                    <h2>Request Builder</h2>
+                    <div class="input-row">
+                        <span style="font-size: 0.875rem;">Proxy:</span>
+                        <label style="display: flex; align-items: center; gap: 0.25rem;">
+                            <input type="checkbox" id="proxyToggle">
+                            <span style="font-size: 0.875rem;">Enable</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="panel-content">
+                    <div class="input-row">
+                        <select id="methodSelect" class="method-select">
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                        <input type="text" id="urlInput" class="url-input" 
+                               placeholder="https://api.example.com/endpoint"
+                               value="https://jsonplaceholder.typicode.com/posts/1">
+                        <button id="sendBtn" class="btn btn-success">Send</button>
+                    </div>
+
+                    <div class="tabs">
+                        <button class="tab active" data-tab="params">Params</button>
+                        <button class="tab" data-tab="headers">Headers</button>
+                        <button class="tab" data-tab="body">Body</button>
+                    </div>
+
+                    <div id="paramsTab" class="tab-content active">
+                        <div id="paramsContainer">
+                            <div class="key-value-pair">
+                                <input type="text" placeholder="key" class="param-key">
+                                <input type="text" placeholder="value" class="param-value">
+                                <label style="display: flex; align-items: center; gap: 0.25rem;">
+                                    <input type="checkbox" class="param-active" checked>
+                                    <span style="font-size: 0.875rem;">Active</span>
+                                </label>
+                            </div>
+                        </div>
+                        <button id="addParamBtn" class="btn btn-secondary" style="margin-top: 0.5rem;">+ Add Parameter</button>
+                    </div>
+
+                    <div id="headersTab" class="tab-content">
+                        <div id="headersContainer">
+                            <div class="key-value-pair">
+                                <input type="text" placeholder="Header" class="header-key" value="Content-Type">
+                                <input type="text" placeholder="Value" class="header-value" value="application/json">
+                                <label style="display: flex; align-items: center; gap: 0.25rem;">
+                                    <input type="checkbox" class="header-active" checked>
+                                    <span style="font-size: 0.875rem;">Active</span>
+                                </label>
+                            </div>
+                        </div>
+                        <button id="addHeaderBtn" class="btn btn-secondary" style="margin-top: 0.5rem;">+ Add Header</button>
+                    </div>
+
+                    <div id="bodyTab" class="tab-content">
+                        <div class="input-row">
+                            <select id="bodyType" class="method-select" style="width: 120px;">
+                                <option value="json">JSON</option>
+                                <option value="text">Text</option>
+                                <option value="form">Form</option>
+                            </select>
+                            <button id="formatBodyBtn" class="btn btn-secondary">Format</button>
+                        </div>
+                        <textarea id="bodyEditor" class="body-editor" placeholder='{"key": "value"}'></textarea>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Response Viewer -->
+            <section class="panel">
+                <div class="panel-header">
+                    <h2>Response Viewer</h2>
+                    <span id="responseTime" style="font-family: var(--font-mono); font-size: 0.875rem;">- ms</span>
+                </div>
+                
+                <div class="panel-content">
+                    <div id="responseStatus" class="response-status hidden">
+                        <span id="statusCode" class="status-code">200</span>
+                        <span id="statusText" style="font-size: 0.875rem;">OK</span>
+                        <div class="spacer"></div>
+                        <button id="copyResponseBtn" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.875rem;">Copy</button>
+                    </div>
+
+                    <div class="tabs">
+                        <button class="tab active" data-tab="responseBody">Body</button>
+                        <button class="tab" data-tab="responseHeaders">Headers</button>
+                    </div>
+
+                    <div id="responseBodyTab" class="tab-content active">
+                        <pre id="responseBody" class="response-body">Send a request to see response...</pre>
+                    </div>
+
+                    <div id="responseHeadersTab" class="tab-content">
+                        <div id="responseHeaders" class="response-body"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Template Library -->
+            <section class="panel">
+                <div class="panel-header">
+                    <h2>Templates</h2>
+                    <button id="saveTemplateBtn" class="btn">Save Current</button>
+                </div>
+                
+                <div class="panel-content">
+                    <div id="templatesContainer" class="template-grid">
+                        <!-- Templates will appear here -->
+                    </div>
+                    <p id="noTemplatesMessage" style="text-align: center; color: var(--text-tertiary); margin-top: 1rem;">
+                        No templates saved yet.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Settings Panel -->
+            <section class="panel hidden" id="settingsPanel">
+                <div class="panel-header">
+                    <h2>Settings</h2>
+                    <button id="closeSettingsBtn" class="btn btn-secondary">Close</button>
+                </div>
+                
+                <div class="panel-content">
+                    <div style="margin-bottom: 1.5rem;">
+                        <h3 style="margin-bottom: 0.75rem;">Theme</h3>
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
+                            <button class="theme-btn" data-theme="light" style="background: #ffffff; border: 1px solid var(--border); padding: 0.5rem; border-radius: var(--radius-sm);">Light</button>
+                            <button class="theme-btn" data-theme="dark" style="background: #202124; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Dark</button>
+                            <button class="theme-btn" data-theme="midnight" style="background: #0f3460; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Midnight</button>
+                            <button class="theme-btn" data-theme="emerald" style="background: #10b981; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Emerald</button>
+                            <button class="theme-btn" data-theme="sunset" style="background: linear-gradient(45deg, #f59e0b, #dc2626); color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Sunset</button>
+                            <button class="theme-btn" data-theme="gray" style="background: #6b7280; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Gray</button>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 1.5rem;">
+                        <h3 style="margin-bottom: 0.75rem;">Behavior</h3>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <input type="checkbox" id="autoSaveToggle" checked>
+                            <span>Auto-save templates</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                            <input type="checkbox" id="autoFormatToggle" checked>
+                            <span>Format JSON automatically</span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <h3 style="margin-bottom: 0.75rem;">Data</h3>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button id="exportBtn" class="btn btn-secondary">Export</button>
+                            <button id="importBtn" class="btn btn-secondary">Import</button>
+                            <button id="clearBtn" class="btn btn-secondary" style="background: var(--error);">Clear All</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Guide Panel -->
+            <section class="panel hidden" id="guidePanel">
+                <div class="panel-header">
+                    <h2>User Guide</h2>
+                    <button id="closeGuideBtn" class="btn btn-secondary">Close</button>
+                </div>
+                
+                <div class="panel-content">
+                    <div style="margin-bottom: 1.5rem;">
+                        <h3 style="margin-bottom: 0.5rem;">Getting Started</h3>
+                        <p style="margin-bottom: 0.5rem; color: var(--text-secondary);">
+                            1. Enter a URL and select HTTP method<br>
+                            2. Add parameters or headers if needed<br>
+                            3. Click Send to make the request<br>
+                            4. Save useful requests as templates
+                        </p>
+                    </div>
+
+                    <div style="margin-bottom: 1.5rem;">
+                        <h3 style="margin-bottom: 0.5rem;">Shortcuts</h3>
+                        <p style="color: var(--text-secondary);">
+                            Ctrl+Enter: Send request<br>
+                            Ctrl+S: Save template<br>
+                            Ctrl+E: Export data<br>
+                            Ctrl+O: Open settings
+                        </p>
+                    </div>
+
+                    <div style="text-align: center; padding: 1rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                        <h3 style="color: var(--primary); margin-bottom: 0.5rem;">Credits</h3>
+                        <p>
+                            Made with ❤️ by <a href="https://github.com/Aliriyaj007" target="_blank" style="color: var(--primary); text-decoration: none;">Aliriyaj007</a>
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Toast -->
+        <div id="toast" class="toast hidden"></div>
+    </div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            // ===== STATE MANAGEMENT =====
+            const State = {
+                data: {
+                    request: {
+                        method: 'GET',
+                        url: 'https://jsonplaceholder.typicode.com/posts/1',
+                        useProxy: false,
+                        queryParams: [{ key: '', value: '', active: true }],
+                        headers: [{ key: 'Content-Type', value: 'application/json', active: true }],
+                        body: { type: 'json', content: '' }
+                    },
+                    response: {
+                        status: 0,
+                        statusText: '',
+                        headers: {},
+                        body: '',
+                        time: 0
+                    },
+                    templates: [],
+                    settings: {
+                        theme: 'light',
+                        autoSave: true,
+                        autoFormat: true
+                    }
+                },
+
+                load() {
+                    try {
+                        const saved = localStorage.getItem('apiCanvas');
+                        if (saved) {
+                            this.data = JSON.parse(saved);
+                        }
+                    } catch (e) {
+                        console.warn('Failed to load state:', e);
+                    }
+                },
+
+                save() {
+                    try {
+                        localStorage.setItem('apiCanvas', JSON.stringify(this.data));
+                    } catch (e) {
+                        console.warn('Failed to save state:', e);
+                    }
+                },
+
+                update(path, value) {
+                    const keys = path.split('.');
+                    let current = this.data;
+                    for (let i = 0; i < keys.length - 1; i++) {
+                        current = current[keys[i]];
+                    }
+                    current[keys[keys.length - 1]] = value;
+                    this.save();
+                },
+
+                reset() {
+                    this.data.request = {
+                        method: 'GET',
+                        url: 'https://jsonplaceholder.typicode.com/posts/1',
+                        useProxy: false,
+                        queryParams: [{ key: '', value: '', active: true }],
+                        headers: [{ key: 'Content-Type', value: 'application/json', active: true }],
+                        body: { type: 'json', content: '' }
+                    };
+                    this.data.response = { status: 0, statusText: '', headers: {}, body: '', time: 0 };
+                    this.save();
+                }
+            };
+
+            // ===== THEME SYSTEM =====
+            const Theme = {
+                themes: {
+                    light: {
+                        primary: '#1a73e8',
+                        surface: '#ffffff',
+                        'surface-elevated': '#f8f9fa',
+                        background: '#f5f7fa',
+                        'text-primary': '#202124',
+                        'text-secondary': '#5f6368',
+                        border: '#dadce0'
+                    },
+                    dark: {
+                        primary: '#8ab4f8',
+                        surface: '#202124',
+                        'surface-elevated': '#2d2e31',
+                        background: '#171717',
+                        'text-primary': '#e8eaed',
+                        'text-secondary': '#9aa0a6',
+                        border: '#3c4043'
+                    },
+                    midnight: {
+                        primary: '#4d96ff',
+                        surface: '#0f3460',
+                        'surface-elevated': '#1a1a2e',
+                        background: '#16213e',
+                        'text-primary': '#ffffff',
+                        'text-secondary': '#a5b4cb',
+                        border: '#2d3a5a'
+                    },
+                    emerald: {
+                        primary: '#10b981',
+                        surface: '#ffffff',
+                        'surface-elevated': '#f0fdf4',
+                        background: '#ecfdf5',
+                        'text-primary': '#064e3b',
+                        'text-secondary': '#047857',
+                        border: '#a7f3d0'
+                    },
+                    sunset: {
+                        primary: '#f59e0b',
+                        surface: '#ffffff',
+                        'surface-elevated': '#fffbeb',
+                        background: '#fef3c7',
+                        'text-primary': '#78350f',
+                        'text-secondary': '#92400e',
+                        border: '#fbbf24'
+                    },
+                    gray: {
+                        primary: '#6b7280',
+                        surface: '#ffffff',
+                        'surface-elevated': '#f9fafb',
+                        background: '#f3f4f6',
+                        'text-primary': '#111827',
+                        'text-secondary': '#374151',
+                        border: '#d1d5db'
+                    }
+                },
+
+                apply(themeName) {
+                    const theme = this.themes[themeName] || this.themes.light;
+                    Object.entries(theme).forEach(([key, value]) => {
+                        document.documentElement.style.setProperty(`--${key}`, value);
+                    });
+                    State.update('settings.theme', themeName);
+                }
+            };
+
+            // ===== DOM ELEMENTS =====
+            const DOM = {
+                elements: {},
+
+                init() {
+                    // Form elements
+                    this.elements.methodSelect = document.getElementById('methodSelect');
+                    this.elements.urlInput = document.getElementById('urlInput');
+                    this.elements.sendBtn = document.getElementById('sendBtn');
+                    this.elements.proxyToggle = document.getElementById('proxyToggle');
+                    
+                    // Tabs
+                    this.elements.tabs = document.querySelectorAll('.tab');
+                    
+                    // Request elements
+                    this.elements.paramsContainer = document.getElementById('paramsContainer');
+                    this.elements.headersContainer = document.getElementById('headersContainer');
+                    this.elements.bodyEditor = document.getElementById('bodyEditor');
+                    this.elements.bodyType = document.getElementById('bodyType');
+                    
+                    // Buttons
+                    this.elements.addParamBtn = document.getElementById('addParamBtn');
+                    this.elements.addHeaderBtn = document.getElementById('addHeaderBtn');
+                    this.elements.formatBodyBtn = document.getElementById('formatBodyBtn');
+                    
+                    // Response elements
+                    this.elements.responseStatus = document.getElementById('responseStatus');
+                    this.elements.statusCode = document.getElementById('statusCode');
+                    this.elements.statusText = document.getElementById('statusText');
+                    this.elements.responseTime = document.getElementById('responseTime');
+                    this.elements.responseBody = document.getElementById('responseBody');
+                    this.elements.responseHeaders = document.getElementById('responseHeaders');
+                    this.elements.copyResponseBtn = document.getElementById('copyResponseBtn');
+                    
+                    // Template elements
+                    this.elements.templatesContainer = document.getElementById('templatesContainer');
+                    this.elements.noTemplatesMessage = document.getElementById('noTemplatesMessage');
+                    this.elements.saveTemplateBtn = document.getElementById('saveTemplateBtn');
+                    
+                    // Theme elements
+                    this.elements.themeSelector = document.getElementById('themeSelector');
+                    
+                    // Settings elements
+                    this.elements.settingsBtn = document.getElementById('settingsBtn');
+                    this.elements.settingsPanel = document.getElementById('settingsPanel');
+                    this.elements.closeSettingsBtn = document.getElementById('closeSettingsBtn');
+                    this.elements.autoSaveToggle = document.getElementById('autoSaveToggle');
+                    this.elements.autoFormatToggle = document.getElementById('autoFormatToggle');
+                    this.elements.exportBtn = document.getElementById('exportBtn');
+                    this.elements.importBtn = document.getElementById('importBtn');
+                    this.elements.clearBtn = document.getElementById('clearBtn');
+                    
+                    // Guide elements
+                    this.elements.guideBtn = document.getElementById('guideBtn');
+                    this.elements.guidePanel = document.getElementById('guidePanel');
+                    this.elements.closeGuideBtn = document.getElementById('closeGuideBtn');
+                    
+                    // Toast
+                    this.elements.toast = document.getElementById('toast');
+                    
+                    // Theme buttons
+                    this.elements.themeButtons = document.querySelectorAll('.theme-btn');
+                }
+            };
+
+            // ===== UI UPDATER =====
+            const UI = {
+                update() {
+                    const data = State.data;
+                    
+                    // Update form
+                    DOM.elements.methodSelect.value = data.request.method;
+                    DOM.elements.urlInput.value = data.request.url;
+                    DOM.elements.proxyToggle.checked = data.request.useProxy;
+                    DOM.elements.bodyType.value = data.request.body.type;
+                    DOM.elements.bodyEditor.value = data.request.body.content;
+                    
+                    // Update settings
+                    DOM.elements.autoSaveToggle.checked = data.settings.autoSave;
+                    DOM.elements.autoFormatToggle.checked = data.settings.autoFormat;
+                    DOM.elements.themeSelector.value = data.settings.theme;
+                    
+                    // Render params and headers
+                    this.renderParams();
+                    this.renderHeaders();
+                    this.renderTemplates();
+                    this.updateResponse();
+                },
+
+                renderParams() {
+                    const params = State.data.request.queryParams;
+                    DOM.elements.paramsContainer.innerHTML = '';
+                    
+                    params.forEach((param, index) => {
+                        const div = document.createElement('div');
+                        div.className = 'key-value-pair';
+                        div.innerHTML = `
+                            <input type="text" placeholder="key" class="param-key" value="${param.key}" data-index="${index}">
+                            <input type="text" placeholder="value" class="param-value" value="${param.value}" data-index="${index}">
+                            <label style="display: flex; align-items: center; gap: 0.25rem;">
+                                <input type="checkbox" class="param-active" ${param.active ? 'checked' : ''} data-index="${index}">
+                                <span style="font-size: 0.875rem;">Active</span>
+                            </label>
+                        `;
+                        DOM.elements.paramsContainer.appendChild(div);
+                    });
+                },
+
+                renderHeaders() {
+                    const headers = State.data.request.headers;
+                    DOM.elements.headersContainer.innerHTML = '';
+                    
+                    headers.forEach((header, index) => {
+                        const div = document.createElement('div');
+                        div.className = 'key-value-pair';
+                        div.innerHTML = `
+                            <input type="text" placeholder="Header" class="header-key" value="${header.key}" data-index="${index}">
+                            <input type="text" placeholder="Value" class="header-value" value="${header.value}" data-index="${index}">
+                            <label style="display: flex; align-items: center; gap: 0.25rem;">
+                                <input type="checkbox" class="header-active" ${header.active ? 'checked' : ''} data-index="${index}">
+                                <span style="font-size: 0.875rem;">Active</span>
+                            </label>
+                        `;
+                        DOM.elements.headersContainer.appendChild(div);
+                    });
+                },
+
+                renderTemplates() {
+                    const templates = State.data.templates;
+                    DOM.elements.templatesContainer.innerHTML = '';
+                    
+                    if (templates.length === 0) {
+                        DOM.elements.noTemplatesMessage.classList.remove('hidden');
+                        return;
+                    }
+                    
+                    DOM.elements.noTemplatesMessage.classList.add('hidden');
+                    
+                    templates.forEach((template, index) => {
+                        const card = document.createElement('div');
+                        card.className = 'template-card';
+                        card.innerHTML = `
+                            <div class="template-method">${template.method}</div>
+                            <div style="font-weight: 500; margin-bottom: 0.25rem;">${template.name}</div>
+                            <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis;">
+                                ${template.url}
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                                <button class="use-template" data-index="${index}" style="padding: 2px 8px; font-size: 0.75rem;">Use</button>
+                                <button class="delete-template" data-index="${index}" style="padding: 2px 8px; font-size: 0.75rem; background: var(--error); color: white; border: none; border-radius: var(--radius-sm);">Delete</button>
+                            </div>
+                        `;
+                        DOM.elements.templatesContainer.appendChild(card);
+                    });
+                },
+
+                updateResponse() {
+                    const response = State.data.response;
+                    
+                    if (response.status === 0) {
+                        DOM.elements.responseStatus.classList.add('hidden');
+                        return;
+                    }
+                    
+                    DOM.elements.responseStatus.classList.remove('hidden');
+                    DOM.elements.statusCode.textContent = response.status;
+                    DOM.elements.statusText.textContent = response.statusText;
+                    DOM.elements.responseTime.textContent = `${response.time} ms`;
+                    
+                    // Update status color
+                    DOM.elements.statusCode.className = 'status-code ';
+                    if (response.status >= 200 && response.status < 300) {
+                        DOM.elements.statusCode.classList.add('status-success');
+                    } else if (response.status >= 300 && response.status < 400) {
+                        DOM.elements.statusCode.classList.add('status-redirect');
+                    } else if (response.status >= 400 && response.status < 500) {
+                        DOM.elements.statusCode.classList.add('status-client-error');
+                    } else {
+                        DOM.elements.statusCode.classList.add('status-server-error');
+                    }
+                    
+                    // Format JSON response if needed
+                    let body = response.body;
+                    if (State.data.settings.autoFormat && response.body && response.body.trim().startsWith('{')) {
+                        try {
+                            body = JSON.stringify(JSON.parse(response.body), null, 2);
+                        } catch (e) {
+                            // Not valid JSON
+                        }
+                    }
+                    
+                    DOM.elements.responseBody.textContent = body;
+                    
+                    // Format headers
+                    let headersText = '';
+                    for (const [key, value] of Object.entries(response.headers)) {
+                        headersText += `${key}: ${value}\n`;
+                    }
+                    DOM.elements.responseHeaders.textContent = headersText;
+                }
+            };
+
+            // ===== REQUEST HANDLER =====
+            const Request = {
+                async send() {
+                    const request = State.data.request;
+                    
+                    if (!request.url.trim()) {
+                        this.showToast('Please enter a URL', 'error');
+                        return;
+                    }
+                    
+                    // Show loading
+                    DOM.elements.sendBtn.classList.add('loading');
+                    DOM.elements.sendBtn.disabled = true;
+                    
+                    try {
+                        const start = Date.now();
+                        
+                        // Build URL with params
+                        let url = request.url;
+                        const activeParams = request.queryParams.filter(p => p.active && p.key.trim());
+                        if (activeParams.length > 0) {
+                            const params = new URLSearchParams();
+                            activeParams.forEach(p => {
+                                params.append(p.key, p.value);
+                            });
+                            url += (url.includes('?') ? '&' : '?') + params.toString();
+                        }
+                        
+                        // Use proxy if enabled
+                        if (request.useProxy) {
+                            url = 'https://corsproxy.io/?' + encodeURIComponent(url);
+                        }
+                        
+                        // Build headers
+                        const headers = {};
+                        request.headers
+                            .filter(h => h.active && h.key.trim())
+                            .forEach(h => {
+                                headers[h.key] = h.value;
+                            });
+                        
+                        // Build request config
+                        const config = {
+                            method: request.method,
+                            headers: headers
+                        };
+                        
+                        // Add body for POST, PUT, PATCH
+                        if (['POST', 'PUT', 'PATCH'].includes(request.method)) {
+                            if (request.body.type === 'json' && request.body.content.trim()) {
+                                config.body = request.body.content;
+                            }
+                        }
+                        
+                        // Send request
+                        const response = await fetch(url, config);
+                        const time = Date.now() - start;
+                        const responseText = await response.text();
+                        
+                        // Update state
+                        State.data.response = {
+                            status: response.status,
+                            statusText: response.statusText,
+                            headers: Object.fromEntries(response.headers.entries()),
+                            body: responseText,
+                            time: time
+                        };
+                        
+                        State.save();
+                        
+                        this.showToast(`Request completed in ${time}ms`);
+                        
+                        // Auto-save template
+                        if (State.data.settings.autoSave && response.ok) {
+                            this.saveTemplate();
+                        }
+                        
+                    } catch (error) {
+                        State.data.response = {
+                            status: 0,
+                            statusText: 'Request Failed',
+                            headers: {},
+                            body: `Error: ${error.message}`,
+                            time: 0
+                        };
+                        this.showToast(`Request failed: ${error.message}`, 'error');
+                    } finally {
+                        DOM.elements.sendBtn.classList.remove('loading');
+                        DOM.elements.sendBtn.disabled = false;
+                        UI.update();
+                    }
+                },
+
+                saveTemplate() {
+                    const request = State.data.request;
+                    const name = prompt('Template name:', `${request.method} ${new URL(request.url).hostname}`);
+                    
+                    if (name) {
+                        State.data.templates.unshift({
+                            name: name,
+                            method: request.method,
+                            url: request.url,
+                            queryParams: [...request.queryParams],
+                            headers: [...request.headers],
+                            body: { ...request.body },
+                            createdAt: new Date().toISOString()
+                        });
+                        
+                        State.save();
+                        UI.renderTemplates();
+                        this.showToast('Template saved!');
+                    }
+                },
+
+                formatBody() {
+                    const body = State.data.request.body;
+                    if (body.type === 'json' && body.content.trim()) {
+                        try {
+                            const parsed = JSON.parse(body.content);
+                            State.data.request.body.content = JSON.stringify(parsed, null, 2);
+                            UI.update();
+                            this.showToast('JSON formatted!');
+                        } catch (e) {
+                            this.showToast('Invalid JSON', 'error');
+                        }
+                    }
+                },
+
+                showToast(message, type = 'success') {
+                    const toast = DOM.elements.toast;
+                    toast.textContent = message;
+                    toast.className = 'toast';
+                    
+                    if (type === 'error') {
+                        toast.style.borderLeftColor = 'var(--error)';
+                    }
+                    
+                    toast.classList.remove('hidden');
+                    
+                    setTimeout(() => {
+                        toast.classList.add('hidden');
+                    }, 3000);
+                }
+            };
+
+            // ===== DATA MANAGER =====
+            const Data = {
+                export() {
+                    const data = State.data;
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `api-canvas-backup-${new Date().toISOString().split('T')[0]}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    Request.showToast('Data exported!');
+                },
+
+                import() {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.json';
+                    
+                    input.onchange = (e) => {
+                        const file = e.target.files[0];
+                        if (!file) return;
+                        
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            try {
+                                const data = JSON.parse(event.target.result);
+                                State.data = data;
+                                State.save();
+                                UI.update();
+                                Theme.apply(State.data.settings.theme);
+                                Request.showToast('Data imported!');
+                            } catch (error) {
+                                Request.showToast('Invalid file format', 'error');
+                            }
+                        };
+                        reader.readAsText(file);
+                    };
+                    
+                    input.click();
+                },
+
+                clear() {
+                    if (confirm('Clear all templates and reset settings?')) {
+                        State.data.templates = [];
+                        State.save();
+                        UI.renderTemplates();
+                        Request.showToast('All data cleared!');
+                    }
+                }
+            };
+
+            // ===== EVENT HANDLERS =====
+            const Events = {
+                init() {
+                    // Load state and theme
+                    State.load();
+                    Theme.apply(State.data.settings.theme);
+                    UI.update();
+                    
+                    // Tab switching
+                    document.addEventListener('click', (e) => {
+                        if (e.target.classList.contains('tab')) {
+                            const tabId = e.target.dataset.tab;
+                            
+                            // Hide all tab contents
+                            document.querySelectorAll('.tab-content').forEach(c => {
+                                c.classList.remove('active');
+                            });
+                            
+                            // Show selected tab content
+                            document.getElementById(tabId + 'Tab').classList.add('active');
+                            
+                            // Update tab active state
+                            document.querySelectorAll('.tab').forEach(t => {
+                                t.classList.remove('active');
+                            });
+                            e.target.classList.add('active');
+                        }
+                    });
+                    
+                    // Theme switching
+                    DOM.elements.themeSelector.addEventListener('change', (e) => {
+                        Theme.apply(e.target.value);
+                    });
+                    
+                    document.querySelectorAll('.theme-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            const theme = e.target.dataset.theme;
+                            Theme.apply(theme);
+                            DOM.elements.themeSelector.value = theme;
+                        });
+                    });
+                    
+                    // Request form events
+                    DOM.elements.methodSelect.addEventListener('change', (e) => {
+                        State.update('request.method', e.target.value);
+                    });
+                    
+                    DOM.elements.urlInput.addEventListener('input', (e) => {
+                        State.update('request.url', e.target.value);
+                    });
+                    
+                    DOM.elements.proxyToggle.addEventListener('change', (e) => {
+                        State.update('request.useProxy', e.target.checked);
+                    });
+                    
+                    DOM.elements.bodyType.addEventListener('change', (e) => {
+                        State.update('request.body.type', e.target.value);
+                    });
+                    
+                    DOM.elements.bodyEditor.addEventListener('input', (e) => {
+                        State.update('request.body.content', e.target.value);
+                    });
+                    
+                    // Buttons
+                    DOM.elements.sendBtn.addEventListener('click', () => Request.send());
+                    
+                    DOM.elements.addParamBtn.addEventListener('click', () => {
+                        State.data.request.queryParams.push({ key: '', value: '', active: true });
+                        State.save();
+                        UI.renderParams();
+                    });
+                    
+                    DOM.elements.addHeaderBtn.addEventListener('click', () => {
+                        State.data.request.headers.push({ key: '', value: '', active: true });
+                        State.save();
+                        UI.renderHeaders();
+                    });
+                    
+                    DOM.elements.formatBodyBtn.addEventListener('click', () => Request.formatBody());
+                    
+                    DOM.elements.copyResponseBtn.addEventListener('click', () => {
+                        navigator.clipboard.writeText(State.data.response.body)
+                            .then(() => Request.showToast('Copied to clipboard!'))
+                            .catch(() => Request.showToast('Failed to copy', 'error'));
+                    });
+                    
+                    DOM.elements.saveTemplateBtn.addEventListener('click', () => Request.saveTemplate());
+                    
+                    // Settings toggles
+                    DOM.elements.autoSaveToggle.addEventListener('change', (e) => {
+                        State.update('settings.autoSave', e.target.checked);
+                    });
+                    
+                    DOM.elements.autoFormatToggle.addEventListener('change', (e) => {
+                        State.update('settings.autoFormat', e.target.checked);
+                    });
+                    
+                    // Data management
+                    DOM.elements.exportBtn.addEventListener('click', () => Data.export());
+                    DOM.elements.importBtn.addEventListener('click', () => Data.import());
+                    DOM.elements.clearBtn.addEventListener('click', () => Data.clear());
+                    
+                    // Panel toggles
+                    DOM.elements.settingsBtn.addEventListener('click', () => {
+                        DOM.elements.settingsPanel.classList.remove('hidden');
+                        DOM.elements.guidePanel.classList.add('hidden');
+                    });
+                    
+                    DOM.elements.closeSettingsBtn.addEventListener('click', () => {
+                        DOM.elements.settingsPanel.classList.add('hidden');
+                    });
+                    
+                    DOM.elements.guideBtn.addEventListener('click', () => {
+                        DOM.elements.guidePanel.classList.remove('hidden');
+                        DOM.elements.settingsPanel.classList.add('hidden');
+                    });
+                    
+                    DOM.elements.closeGuideBtn.addEventListener('click', () => {
+                        DOM.elements.guidePanel.classList.add('hidden');
+                    });
+                    
+                    // Keyboard shortcuts
+                    document.addEventListener('keydown', (e) => {
+                        // Ctrl+Enter to send request
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                            e.preventDefault();
+                            Request.send();
+                        }
+                        
+                        // Ctrl+S to save template
+                        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                            e.preventDefault();
+                            Request.saveTemplate();
+                        }
+                        
+                        // Ctrl+E to export
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+                            e.preventDefault();
+                            Data.export();
+                        }
+                        
+                        // Ctrl+O for settings
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'o') {
+                            e.preventDefault();
+                            DOM.elements.settingsBtn.click();
+                        }
+                    });
+                    
+                    // Dynamic event delegation
+                    document.addEventListener('input', (e) => {
+                        if (e.target.classList.contains('param-key')) {
+                            const index = parseInt(e.target.dataset.index);
+                            State.data.request.queryParams[index].key = e.target.value;
+                            State.save();
+                        }
+                        
+                        if (e.target.classList.contains('param-value')) {
+                            const index = parseInt(e.target.dataset.index);
+                            State.data.request.queryParams[index].value = e.target.value;
+                            State.save();
+                        }
+                        
+                        if (e.target.classList.contains('header-key')) {
+                            const index = parseInt(e.target.dataset.index);
+                            State.data.request.headers[index].key = e.target.value;
+                            State.save();
+                        }
+                        
+                        if (e.target.classList.contains('header-value')) {
+                            const index = parseInt(e.target.dataset.index);
+                            State.data.request.headers[index].value = e.target.value;
+                            State.save();
+                        }
+                    });
+                    
+                    document.addEventListener('change', (e) => {
+                        if (e.target.classList.contains('param-active')) {
+                            const index = parseInt(e.target.dataset.index);
+                            State.data.request.queryParams[index].active = e.target.checked;
+                            State.save();
+                        }
+                        
+                        if (e.target.classList.contains('header-active')) {
+                            const index = parseInt(e.target.dataset.index);
+                            State.data.request.headers[index].active = e.target.checked;
+                            State.save();
+                        }
+                    });
+                    
+                    // Template events delegation
+                    document.addEventListener('click', (e) => {
+                        if (e.target.classList.contains('use-template')) {
+                            const index = parseInt(e.target.dataset.index);
+                            const template = State.data.templates[index];
+                            
+                            State.data.request.method = template.method;
+                            State.data.request.url = template.url;
+                            State.data.request.queryParams = [...template.queryParams];
+                            State.data.request.headers = [...template.headers];
+                            State.data.request.body = { ...template.body };
+                            
+                            State.save();
+                            UI.update();
+                            Request.showToast('Template loaded!');
+                        }
+                        
+                        if (e.target.classList.contains('delete-template')) {
+                            const index = parseInt(e.target.dataset.index);
+                            if (confirm('Delete this template?')) {
+                                State.data.templates.splice(index, 1);
+                                State.save();
+                                UI.renderTemplates();
+                                Request.showToast('Template deleted!');
+                            }
+                        }
+                    });
+                    
+                    // Initial welcome
+                    setTimeout(() => {
+                        Request.showToast('API Canvas Ready!');
+                    }, 500);
+                }
+            };
+
+            // ===== INITIALIZATION =====
+            function init() {
+                DOM.init();
+                Events.init();
+            }
+
+            // Start app
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+
+        })();
+    </script>
+</body>
+</html>
