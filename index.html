@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>API Canvas • HTTP Client & API Explorer</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔧</text></svg>">
     <style>
@@ -11,6 +11,7 @@
             margin: 0;
             padding: 0;
             box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
         }
 
         :root {
@@ -29,12 +30,18 @@
             --error: #d93025;
             --shadow-sm: 0 1px 3px rgba(0,0,0,0.12);
             --shadow-md: 0 4px 12px rgba(0,0,0,0.08);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
             --radius-sm: 4px;
             --radius-md: 8px;
             --radius-lg: 12px;
+            --radius-xl: 16px;
             --transition: 150ms ease;
             --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
             --font-mono: 'SF Mono', 'Roboto Mono', 'Courier New', monospace;
+            --safe-area-inset-top: env(safe-area-inset-top, 0px);
+            --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-area-inset-left: env(safe-area-inset-left, 0px);
+            --safe-area-inset-right: env(safe-area-inset-right, 0px);
         }
 
         body {
@@ -43,14 +50,17 @@
             color: var(--text-primary);
             line-height: 1.6;
             min-height: 100vh;
+            overflow-x: hidden;
+            padding: var(--safe-area-inset-top) var(--safe-area-inset-right) var(--safe-area-inset-bottom) var(--safe-area-inset-left);
         }
 
         /* ===== LAYOUT ===== */
         .app-container {
             max-width: 1600px;
             margin: 0 auto;
-            padding: 1rem;
+            padding: min(1rem, 4vw);
             min-height: 100vh;
+            width: 100%;
         }
 
         .app-header {
@@ -60,8 +70,19 @@
             padding: 0.75rem 0;
             border-bottom: 1px solid var(--border);
             flex-wrap: wrap;
-            gap: 1rem;
+            gap: 0.75rem;
             margin-bottom: 1rem;
+            position: sticky;
+            top: 0;
+            background: var(--background);
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .header-brand {
+            flex: 1;
+            min-width: 200px;
         }
 
         .header-controls {
@@ -69,17 +90,55 @@
             gap: 0.5rem;
             align-items: center;
             flex-wrap: wrap;
+            justify-content: flex-end;
         }
 
         .main-content {
             display: grid;
             grid-template-columns: 1fr;
             gap: 1rem;
+            width: 100%;
+        }
+
+        /* Responsive Grid Layout */
+        @media (min-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .panel {
+                min-height: 400px;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .main-content {
+                grid-template-columns: repeat(2, 1fr);
+                grid-auto-rows: minmax(300px, auto);
+            }
+            
+            .panel:last-child {
+                grid-column: span 2;
+            }
         }
 
         @media (min-width: 1200px) {
             .main-content {
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: repeat(12, 1fr);
+            }
+            
+            .panel:nth-child(1) {
+                grid-column: span 7;
+            }
+            
+            .panel:nth-child(2) {
+                grid-column: span 5;
+            }
+            
+            .panel:nth-child(3),
+            .panel:nth-child(4),
+            .panel:nth-child(5) {
+                grid-column: span 4;
             }
         }
 
@@ -90,21 +149,31 @@
             overflow: hidden;
             display: flex;
             flex-direction: column;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 1px solid var(--border);
+        }
+
+        .panel:hover {
+            box-shadow: var(--shadow-md);
         }
 
         .panel-header {
-            padding: 1rem;
+            padding: min(1rem, 3vw);
             border-bottom: 1px solid var(--border);
             background: var(--surface-elevated);
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            min-height: 60px;
         }
 
         .panel-content {
             flex: 1;
             overflow: auto;
-            padding: 1rem;
+            padding: min(1rem, 3vw);
+            -webkit-overflow-scrolling: touch;
         }
 
         /* ===== FORM CONTROLS ===== */
@@ -113,36 +182,54 @@
             gap: 0.5rem;
             margin-bottom: 0.75rem;
             align-items: center;
+            flex-wrap: wrap;
         }
 
         select, input, button, textarea {
             font-family: inherit;
-            font-size: 14px;
-            padding: 8px 12px;
+            font-size: 16px; /* Larger for mobile touch */
+            padding: 12px 16px;
             border: 1px solid var(--border);
             border-radius: var(--radius-sm);
             background: var(--surface);
             color: var(--text-primary);
+            transition: all var(--transition);
+            min-height: 44px; /* Minimum touch target size */
+        }
+
+        /* Prevent zoom on iOS */
+        @media screen and (max-width: 768px) {
+            select, input, textarea {
+                font-size: 16px;
+            }
         }
 
         select:focus, input:focus, textarea:focus {
             outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.1);
+            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+            transform: translateY(-1px);
         }
 
         .url-input {
-            flex: 1;
+            flex: 1 1 200px;
             font-family: var(--font-mono);
-            font-size: 13px;
+            font-size: 14px;
+            min-width: 0;
         }
 
         .method-select {
-            width: 100px;
+            min-width: 100px;
             background: var(--primary);
             color: white;
             border: none;
             font-weight: 500;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 40px;
         }
 
         .btn {
@@ -150,7 +237,7 @@
             color: white;
             border: none;
             border-radius: var(--radius-sm);
-            padding: 8px 16px;
+            padding: 12px 20px;
             cursor: pointer;
             font-weight: 500;
             display: inline-flex;
@@ -158,10 +245,19 @@
             justify-content: center;
             gap: 0.5rem;
             white-space: nowrap;
+            transition: all var(--transition);
+            min-height: 44px;
+            flex-shrink: 0;
         }
 
         .btn:hover {
             background: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn:active {
+            transform: translateY(0);
         }
 
         .btn-secondary {
@@ -172,6 +268,7 @@
 
         .btn-secondary:hover {
             background: var(--surface-elevated);
+            color: var(--text-primary);
         }
 
         .btn-success {
@@ -188,16 +285,26 @@
             border-bottom: 1px solid var(--border);
             margin-bottom: 1rem;
             overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+
+        .tabs::-webkit-scrollbar {
+            display: none;
         }
 
         .tab {
-            padding: 8px 16px;
+            padding: 12px 20px;
             background: none;
             border: none;
             color: var(--text-secondary);
             cursor: pointer;
             white-space: nowrap;
             font-size: 14px;
+            flex-shrink: 0;
+            position: relative;
+            transition: color var(--transition);
         }
 
         .tab:hover {
@@ -206,15 +313,31 @@
 
         .tab.active {
             color: var(--primary);
-            border-bottom: 2px solid var(--primary);
+            font-weight: 500;
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--primary);
         }
 
         .tab-content {
             display: none;
+            animation: fadeIn 0.3s ease;
         }
 
         .tab-content.active {
             display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         /* ===== KEY-VALUE EDITORS ===== */
@@ -223,20 +346,36 @@
             grid-template-columns: 1fr 2fr auto;
             gap: 0.5rem;
             align-items: center;
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        @media (max-width: 640px) {
+            .key-value-pair {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+            }
+            
+            .key-value-pair label {
+                justify-content: flex-start;
+            }
+        }
+
+        .key-value-pair input {
+            min-width: 0;
         }
 
         .body-editor {
             width: 100%;
-            min-height: 150px;
+            min-height: 200px;
             font-family: var(--font-mono);
-            font-size: 13px;
-            padding: 0.75rem;
+            font-size: 14px;
+            padding: 1rem;
             border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border-radius: var(--radius-md);
             background: var(--surface);
             color: var(--text-primary);
             resize: vertical;
+            line-height: 1.5;
         }
 
         /* ===== RESPONSE DISPLAY ===== */
@@ -244,18 +383,20 @@
             display: flex;
             align-items: center;
             gap: 0.75rem;
-            padding: 0.75rem;
-            border-radius: var(--radius-sm);
+            padding: 1rem;
+            border-radius: var(--radius-md);
             margin-bottom: 1rem;
             background: var(--surface-elevated);
+            flex-wrap: wrap;
         }
 
         .status-code {
-            padding: 2px 8px;
+            padding: 4px 12px;
             border-radius: var(--radius-sm);
             font-family: var(--font-mono);
             font-weight: 600;
-            font-size: 13px;
+            font-size: 14px;
+            white-space: nowrap;
         }
 
         .status-success { background: #d4edda; color: #155724; }
@@ -265,45 +406,64 @@
 
         .response-body {
             font-family: var(--font-mono);
-            font-size: 13px;
+            font-size: 14px;
             background: var(--surface-elevated);
             padding: 1rem;
-            border-radius: var(--radius-sm);
-            max-height: 300px;
+            border-radius: var(--radius-md);
+            max-height: 400px;
             overflow: auto;
             white-space: pre-wrap;
-            word-break: break-all;
+            word-break: break-word;
+            -webkit-overflow-scrolling: touch;
         }
 
         /* ===== TEMPLATE LIBRARY ===== */
         .template-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-            gap: 0.75rem;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1rem;
             margin-top: 1rem;
+        }
+
+        @media (max-width: 640px) {
+            .template-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (min-width: 768px) and (max-width: 1023px) {
+            .template-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
         }
 
         .template-card {
             background: var(--surface-elevated);
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
-            padding: 0.75rem;
+            padding: 1rem;
             cursor: pointer;
+            transition: all var(--transition);
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
         }
 
         .template-card:hover {
             border-color: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-sm);
         }
 
         .template-method {
             display: inline-block;
-            padding: 2px 8px;
+            padding: 4px 10px;
             background: var(--primary);
             color: white;
             border-radius: var(--radius-sm);
             font-size: 12px;
             font-weight: 600;
-            margin-bottom: 0.5rem;
+            align-self: flex-start;
         }
 
         /* ===== UTILITY ===== */
@@ -318,33 +478,330 @@
         .loading {
             opacity: 0.7;
             pointer-events: none;
+            position: relative;
+}
+
+        .loading::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
 
         .toast {
             position: fixed;
-            bottom: 1rem;
-            right: 1rem;
-            padding: 12px 16px;
+            bottom: max(1rem, var(--safe-area-inset-bottom));
+            right: max(1rem, var(--safe-area-inset-right));
+            left: max(1rem, var(--safe-area-inset-left));
+            padding: 16px 20px;
             background: var(--surface);
-            border-radius: var(--radius-md);
-            box-shadow: var(--shadow-md);
-            border-left: 3px solid var(--primary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            border-left: 4px solid var(--primary);
             z-index: 1000;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            max-width: 400px;
+            margin: 0 auto;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
 
-        /* ===== RESPONSIVE ===== */
-        @media (max-width: 768px) {
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.error {
+            border-left-color: var(--error);
+        }
+
+        /* ===== SETTINGS & GUIDE ===== */
+        .panel.fullscreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1000;
+            border-radius: 0;
+            margin: 0;
+            max-width: none;
+            background: var(--background);
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .theme-btn {
+            padding: 1rem;
+            border: 2px solid transparent;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all var(--transition);
+            font-weight: 500;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-btn:hover {
+            transform: scale(1.05);
+            border-color: var(--border);
+        }
+
+        .theme-btn.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+        }
+
+        /* ===== MOBILE MENU ===== */
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0.5rem;
+        }
+
+        /* ===== ACCESSIBILITY ===== */
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* ===== RESPONSIVE ADJUSTMENTS ===== */
+        @media (max-width: 767px) {
             .app-header {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                padding: 0.5rem min(1rem, 4vw);
+                margin-bottom: 0;
+                border-bottom: 1px solid var(--border);
+                background: rgba(255, 255, 255, 0.95);
+                backdrop-filter: blur(20px);
+                -webkit-backdrop-filter: blur(20px);
+            }
+            
+            .app-container {
+                padding-top: 70px; /* Space for fixed header */
+            }
+            
+            .header-brand h1 {
+                font-size: 1.25rem;
+            }
+            
+            .header-controls {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                padding-bottom: 0.5rem;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+            }
+            
+            .header-controls::-webkit-scrollbar {
+                display: none;
+            }
+            
+            .input-row {
                 flex-direction: column;
                 align-items: stretch;
             }
             
-            .header-controls {
-                justify-content: center;
+            .method-select, .url-input, .btn {
+                width: 100%;
+                text-align: center;
+            }
+            
+            .panel-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.75rem;
+            }
+            
+            .panel-header h2 {
+                font-size: 1.125rem;
+            }
+            
+            .template-card {
+                padding: 0.75rem;
+            }
+            
+            .btn {
+                padding: 14px 20px; /* Larger touch target */
+            }
+            
+            /* Adjust response viewer for mobile */
+            .response-status {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.5rem;
+            }
+            
+            .status-code {
+                align-self: flex-start;
+            }
+            
+            .response-body {
+                max-height: 300px;
+                font-size: 13px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .app-container {
+                padding: 0;
+                padding-top: 70px;
+            }
+            
+            .panel {
+                border-radius: 0;
+                border-left: none;
+                border-right: none;
+                border-bottom: none;
+                box-shadow: none;
+                margin-bottom: 0;
+            }
+            
+            .panel-header {
+                border-radius: 0;
+            }
+            
+            .panel-content {
+                padding: 0.75rem;
+            }
+            
+            .tabs {
+                margin: 0 -0.75rem;
+                padding: 0 0.75rem;
+            }
+            
+            .tab {
+                padding: 12px 16px;
+                font-size: 13px;
+            }
+            
+            .theme-grid {
+                grid-template-columns: 1fr;
             }
             
             .key-value-pair {
-                grid-template-columns: 1fr;
+                margin-bottom: 1rem;
+            }
+            
+            .body-editor {
+                min-height: 250px;
+            }
+        }
+
+        /* Tablet specific adjustments */
+        @media (min-width: 768px) and (max-width: 1023px) {
+            .app-container {
+                padding: 1rem 2rem;
+            }
+            
+            .panel-header {
+                padding: 1rem 1.5rem;
+            }
+            
+            .panel-content {
+                padding: 1.5rem;
+            }
+            
+            .main-content {
+                gap: 1.5rem;
+            }
+            
+            .template-grid {
+                grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            }
+        }
+
+        /* Landscape orientation adjustments */
+        @media (max-height: 600px) and (orientation: landscape) {
+            .app-header {
+                position: static;
+            }
+            
+            .app-container {
+                padding-top: 0;
+            }
+            
+            .panel {
+                min-height: 300px;
+            }
+            
+            .body-editor {
+                min-height: 150px;
+            }
+            
+            .response-body {
+                max-height: 200px;
+            }
+        }
+
+        /* High-resolution screens */
+        @media (min-resolution: 192dpi) {
+            .panel {
+                border-width: 0.5px;
+            }
+            
+            .btn {
+                border-width: 0.5px;
+            }
+        }
+
+        /* Print styles */
+        @media print {
+            .app-header,
+            .btn,
+            .tabs,
+            .template-grid {
+                display: none !important;
+            }
+            
+            .panel {
+                box-shadow: none;
+                border: 1px solid #000;
+            }
+            
+            body {
+                background: white;
+                color: black;
             }
         }
     </style>
@@ -353,34 +810,40 @@
     <div class="app-container">
         <!-- Header -->
         <header class="app-header">
-            <div>
+            <div class="header-brand">
                 <h1>🔧 API Canvas</h1>
                 <p style="font-size: 0.875rem; color: var(--text-secondary);">HTTP Client & API Explorer</p>
             </div>
             
             <div class="header-controls">
-                <select id="themeSelector" class="method-select">
+                <select id="themeSelector" class="method-select" aria-label="Select theme">
                     <option value="light">Light</option>
                     <option value="dark">Dark</option>
                     <option value="midnight">Midnight</option>
                     <option value="emerald">Emerald</option>
                 </select>
                 
-                <button id="settingsBtn" class="btn btn-secondary">Settings</button>
-                <button id="guideBtn" class="btn btn-secondary">Guide</button>
+                <button id="settingsBtn" class="btn btn-secondary" aria-label="Open settings">
+                    <span class="mobile-only">⚙️</span>
+                    <span class="desktop-only">Settings</span>
+                </button>
+                <button id="guideBtn" class="btn btn-secondary" aria-label="Open guide">
+                    <span class="mobile-only">📖</span>
+                    <span class="desktop-only">Guide</span>
+                </button>
             </div>
         </header>
 
         <!-- Main Content -->
         <main class="main-content">
             <!-- Request Builder -->
-            <section class="panel">
+            <section class="panel" id="requestPanel">
                 <div class="panel-header">
                     <h2>Request Builder</h2>
-                    <div class="input-row">
-                        <span style="font-size: 0.875rem;">Proxy:</span>
-                        <label style="display: flex; align-items: center; gap: 0.25rem;">
-                            <input type="checkbox" id="proxyToggle">
+                    <div class="input-row" style="margin: 0;">
+                        <span style="font-size: 0.875rem; white-space: nowrap;">Proxy:</span>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" id="proxyToggle" aria-label="Enable proxy">
                             <span style="font-size: 0.875rem;">Enable</span>
                         </label>
                     </div>
@@ -388,68 +851,74 @@
                 
                 <div class="panel-content">
                     <div class="input-row">
-                        <select id="methodSelect" class="method-select">
+                        <select id="methodSelect" class="method-select" aria-label="HTTP method">
                             <option value="GET">GET</option>
                             <option value="POST">POST</option>
                             <option value="PUT">PUT</option>
                             <option value="DELETE">DELETE</option>
+                            <option value="PATCH">PATCH</option>
+                            <option value="HEAD">HEAD</option>
+                            <option value="OPTIONS">OPTIONS</option>
                         </select>
                         <input type="text" id="urlInput" class="url-input" 
                                placeholder="https://api.example.com/endpoint"
-                               value="https://jsonplaceholder.typicode.com/posts/1">
-                        <button id="sendBtn" class="btn btn-success">Send</button>
+                               value="https://jsonplaceholder.typicode.com/posts/1"
+                               aria-label="Request URL">
+                        <button id="sendBtn" class="btn btn-success" aria-label="Send request">Send</button>
                     </div>
 
                     <div class="tabs">
-                        <button class="tab active" data-tab="params">Params</button>
-                        <button class="tab" data-tab="headers">Headers</button>
-                        <button class="tab" data-tab="body">Body</button>
+                        <button class="tab active" data-tab="params" aria-label="Parameters tab">Params</button>
+                        <button class="tab" data-tab="headers" aria-label="Headers tab">Headers</button>
+                        <button class="tab" data-tab="body" aria-label="Body tab">Body</button>
                     </div>
 
                     <div id="paramsTab" class="tab-content active">
                         <div id="paramsContainer">
                             <div class="key-value-pair">
-                                <input type="text" placeholder="key" class="param-key">
-                                <input type="text" placeholder="value" class="param-value">
-                                <label style="display: flex; align-items: center; gap: 0.25rem;">
-                                    <input type="checkbox" class="param-active" checked>
+                                <input type="text" placeholder="key" class="param-key" aria-label="Parameter key">
+                                <input type="text" placeholder="value" class="param-value" aria-label="Parameter value">
+                                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                    <input type="checkbox" class="param-active" checked aria-label="Enable parameter">
                                     <span style="font-size: 0.875rem;">Active</span>
                                 </label>
                             </div>
                         </div>
-                        <button id="addParamBtn" class="btn btn-secondary" style="margin-top: 0.5rem;">+ Add Parameter</button>
+                        <button id="addParamBtn" class="btn btn-secondary" style="margin-top: 0.75rem;">+ Add Parameter</button>
                     </div>
 
                     <div id="headersTab" class="tab-content">
                         <div id="headersContainer">
                             <div class="key-value-pair">
-                                <input type="text" placeholder="Header" class="header-key" value="Content-Type">
-                                <input type="text" placeholder="Value" class="header-value" value="application/json">
-                                <label style="display: flex; align-items: center; gap: 0.25rem;">
-                                    <input type="checkbox" class="header-active" checked>
+                                <input type="text" placeholder="Header" class="header-key" value="Content-Type" aria-label="Header name">
+                                <input type="text" placeholder="Value" class="header-value" value="application/json" aria-label="Header value">
+                                <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                    <input type="checkbox" class="header-active" checked aria-label="Enable header">
                                     <span style="font-size: 0.875rem;">Active</span>
                                 </label>
                             </div>
                         </div>
-                        <button id="addHeaderBtn" class="btn btn-secondary" style="margin-top: 0.5rem;">+ Add Header</button>
+                        <button id="addHeaderBtn" class="btn btn-secondary" style="margin-top: 0.75rem;">+ Add Header</button>
                     </div>
 
                     <div id="bodyTab" class="tab-content">
                         <div class="input-row">
-                            <select id="bodyType" class="method-select" style="width: 120px;">
+                            <select id="bodyType" class="method-select" style="width: 140px;" aria-label="Body type">
                                 <option value="json">JSON</option>
                                 <option value="text">Text</option>
-                                <option value="form">Form</option>
+                                <option value="form">Form Data</option>
+                                <option value="xml">XML</option>
                             </select>
                             <button id="formatBodyBtn" class="btn btn-secondary">Format</button>
+                            <button id="clearBodyBtn" class="btn btn-secondary" style="margin-left: auto;">Clear</button>
                         </div>
-                        <textarea id="bodyEditor" class="body-editor" placeholder='{"key": "value"}'></textarea>
+                        <textarea id="bodyEditor" class="body-editor" placeholder='{"key": "value"}' aria-label="Request body"></textarea>
                     </div>
                 </div>
             </section>
 
             <!-- Response Viewer -->
-            <section class="panel">
+            <section class="panel" id="responsePanel">
                 <div class="panel-header">
                     <h2>Response Viewer</h2>
                     <span id="responseTime" style="font-family: var(--font-mono); font-size: 0.875rem;">- ms</span>
@@ -460,12 +929,16 @@
                         <span id="statusCode" class="status-code">200</span>
                         <span id="statusText" style="font-size: 0.875rem;">OK</span>
                         <div class="spacer"></div>
-                        <button id="copyResponseBtn" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.875rem;">Copy</button>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button id="copyResponseBtn" class="btn btn-secondary" style="padding: 8px 12px; font-size: 0.875rem;">Copy</button>
+                            <button id="downloadResponseBtn" class="btn btn-secondary" style="padding: 8px 12px; font-size: 0.875rem;">Download</button>
+                        </div>
                     </div>
 
                     <div class="tabs">
-                        <button class="tab active" data-tab="responseBody">Body</button>
-                        <button class="tab" data-tab="responseHeaders">Headers</button>
+                        <button class="tab active" data-tab="responseBody" aria-label="Response body tab">Body</button>
+                        <button class="tab" data-tab="responseHeaders" aria-label="Response headers tab">Headers</button>
+                        <button class="tab" data-tab="responseInfo" aria-label="Response info tab">Info</button>
                     </div>
 
                     <div id="responseBodyTab" class="tab-content active">
@@ -475,22 +948,32 @@
                     <div id="responseHeadersTab" class="tab-content">
                         <div id="responseHeaders" class="response-body"></div>
                     </div>
+                    
+                    <div id="responseInfoTab" class="tab-content">
+                        <div id="responseInfo" class="response-body">Response information will appear here...</div>
+                    </div>
                 </div>
             </section>
 
             <!-- Template Library -->
-            <section class="panel">
+            <section class="panel" id="templatesPanel">
                 <div class="panel-header">
                     <h2>Templates</h2>
-                    <button id="saveTemplateBtn" class="btn">Save Current</button>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button id="saveTemplateBtn" class="btn">Save Current</button>
+                        <button id="searchTemplatesBtn" class="btn btn-secondary">Search</button>
+                    </div>
                 </div>
                 
                 <div class="panel-content">
+                    <div id="searchContainer" class="hidden" style="margin-bottom: 1rem;">
+                        <input type="text" id="templateSearch" placeholder="Search templates..." style="width: 100%; padding: 10px;">
+                    </div>
                     <div id="templatesContainer" class="template-grid">
                         <!-- Templates will appear here -->
                     </div>
-                    <p id="noTemplatesMessage" style="text-align: center; color: var(--text-tertiary); margin-top: 1rem;">
-                        No templates saved yet.
+                    <p id="noTemplatesMessage" style="text-align: center; color: var(--text-tertiary); margin-top: 1rem; padding: 2rem;">
+                        No templates saved yet. Create your first template by clicking "Save Current" after making a request.
                     </p>
                 </div>
             </section>
@@ -503,33 +986,46 @@
                 </div>
                 
                 <div class="panel-content">
-                    <div style="margin-bottom: 1.5rem;">
-                        <h3 style="margin-bottom: 0.75rem;">Theme</h3>
-                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;">
-                            <button class="theme-btn" data-theme="light" style="background: #ffffff; border: 1px solid var(--border); padding: 0.5rem; border-radius: var(--radius-sm);">Light</button>
-                            <button class="theme-btn" data-theme="dark" style="background: #202124; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Dark</button>
-                            <button class="theme-btn" data-theme="midnight" style="background: #0f3460; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Midnight</button>
-                            <button class="theme-btn" data-theme="emerald" style="background: #10b981; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Emerald</button>
-                            <button class="theme-btn" data-theme="sunset" style="background: linear-gradient(45deg, #f59e0b, #dc2626); color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Sunset</button>
-                            <button class="theme-btn" data-theme="gray" style="background: #6b7280; color: white; padding: 0.5rem; border-radius: var(--radius-sm);">Gray</button>
+                    <div style="margin-bottom: 2rem;">
+                        <h3 style="margin-bottom: 1rem;">Theme</h3>
+                        <div class="theme-grid">
+                            <button class="theme-btn active" data-theme="light" style="background: #ffffff; color: #202124; border: 1px solid var(--border);">Light</button>
+                            <button class="theme-btn" data-theme="dark" style="background: #202124; color: white;">Dark</button>
+                            <button class="theme-btn" data-theme="midnight" style="background: #0f3460; color: white;">Midnight</button>
+                            <button class="theme-btn" data-theme="emerald" style="background: #10b981; color: white;">Emerald</button>
+                            <button class="theme-btn" data-theme="sunset" style="background: linear-gradient(45deg, #f59e0b, #dc2626); color: white;">Sunset</button>
+                            <button class="theme-btn" data-theme="gray" style="background: #6b7280; color: white;">Gray</button>
                         </div>
                     </div>
 
-                    <div style="margin-bottom: 1.5rem;">
-                        <h3 style="margin-bottom: 0.75rem;">Behavior</h3>
-                        <label style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+                    <div style="margin-bottom: 2rem;">
+                        <h3 style="margin-bottom: 1rem;">Behavior</h3>
+                        <label style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md); cursor: pointer;">
                             <input type="checkbox" id="autoSaveToggle" checked>
-                            <span>Auto-save templates</span>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 500;">Auto-save templates</div>
+                                <div style="font-size: 0.875rem; color: var(--text-secondary);">Automatically prompt to save successful requests</div>
+                            </div>
                         </label>
-                        <label style="display: flex; align-items: center; gap: 0.5rem;">
+                        <label style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md); cursor: pointer;">
                             <input type="checkbox" id="autoFormatToggle" checked>
-                            <span>Format JSON automatically</span>
+                            <div style="flex: 1;">
+                                <div style="font-weight: 500;">Format JSON automatically</div>
+                                <div style="font-size: 0.875rem; color: var(--text-secondary);">Pretty-print JSON responses automatically</div>
+                            </div>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md); cursor: pointer;">
+                            <input type="checkbox" id="darkModeToggle">
+                            <div style="flex: 1;">
+                                <div style="font-weight: 500;">Follow system theme</div>
+                                <div style="font-size: 0.875rem; color: var(--text-secondary);">Automatically switch between light/dark mode</div>
+                            </div>
                         </label>
                     </div>
 
                     <div>
-                        <h3 style="margin-bottom: 0.75rem;">Data</h3>
-                        <div style="display: flex; gap: 0.5rem;">
+                        <h3 style="margin-bottom: 1rem;">Data</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.75rem;">
                             <button id="exportBtn" class="btn btn-secondary">Export</button>
                             <button id="importBtn" class="btn btn-secondary">Import</button>
                             <button id="clearBtn" class="btn btn-secondary" style="background: var(--error);">Clear All</button>
@@ -546,30 +1042,69 @@
                 </div>
                 
                 <div class="panel-content">
-                    <div style="margin-bottom: 1.5rem;">
-                        <h3 style="margin-bottom: 0.5rem;">Getting Started</h3>
-                        <p style="margin-bottom: 0.5rem; color: var(--text-secondary);">
-                            1. Enter a URL and select HTTP method<br>
-                            2. Add parameters or headers if needed<br>
-                            3. Click Send to make the request<br>
-                            4. Save useful requests as templates
-                        </p>
+                    <div style="margin-bottom: 2rem;">
+                        <h3 style="margin-bottom: 0.75rem; color: var(--primary);">Getting Started</h3>
+                        <div style="display: grid; gap: 1rem;">
+                            <div style="padding: 1rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                                    <span style="background: var(--primary); color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.875rem;">1</span>
+                                    <strong>Enter URL & Method</strong>
+                                </div>
+                                <p style="color: var(--text-secondary); margin-left: 2.25rem;">Select HTTP method and enter your API endpoint URL</p>
+                            </div>
+                            <div style="padding: 1rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                                    <span style="background: var(--primary); color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.875rem;">2</span>
+                                    <strong>Configure Request</strong>
+                                </div>
+                                <p style="color: var(--text-secondary); margin-left: 2.25rem;">Add parameters, headers, or request body as needed</p>
+                            </div>
+                            <div style="padding: 1rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                                    <span style="background: var(--primary); color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.875rem;">3</span>
+                                    <strong>Send & Analyze</strong>
+                                </div>
+                                <p style="color: var(--text-secondary); margin-left: 2.25rem;">Click Send and view response details in the Response Viewer</p>
+                            </div>
+                            <div style="padding: 1rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                                    <span style="background: var(--primary); color: white; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.875rem;">4</span>
+                                    <strong>Save & Reuse</strong>
+                                </div>
+                                <p style="color: var(--text-secondary); margin-left: 2.25rem;">Save useful requests as templates for future use</p>
+                            </div>
+                        </div>
                     </div>
 
-                    <div style="margin-bottom: 1.5rem;">
-                        <h3 style="margin-bottom: 0.5rem;">Shortcuts</h3>
-                        <p style="color: var(--text-secondary);">
-                            Ctrl+Enter: Send request<br>
-                            Ctrl+S: Save template<br>
-                            Ctrl+E: Export data<br>
-                            Ctrl+O: Open settings
-                        </p>
+                    <div style="margin-bottom: 2rem;">
+                        <h3 style="margin-bottom: 0.75rem; color: var(--primary);">Keyboard Shortcuts</h3>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+                            <div style="padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="font-family: var(--font-mono); font-size: 0.875rem; margin-bottom: 0.25rem;">Ctrl/Cmd + Enter</div>
+                                <div style="color: var(--text-secondary); font-size: 0.875rem;">Send request</div>
+                            </div>
+                            <div style="padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="font-family: var(--font-mono); font-size: 0.875rem; margin-bottom: 0.25rem;">Ctrl/Cmd + S</div>
+                                <div style="color: var(--text-secondary); font-size: 0.875rem;">Save template</div>
+                            </div>
+                            <div style="padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="font-family: var(--font-mono); font-size: 0.875rem; margin-bottom: 0.25rem;">Ctrl/Cmd + E</div>
+                                <div style="color: var(--text-secondary); font-size: 0.875rem;">Export data</div>
+                            </div>
+                            <div style="padding: 0.75rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
+                                <div style="font-family: var(--font-mono); font-size: 0.875rem; margin-bottom: 0.25rem;">Ctrl/Cmd + O</div>
+                                <div style="color: var(--text-secondary); font-size: 0.875rem;">Open settings</div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div style="text-align: center; padding: 1rem; background: var(--surface-elevated); border-radius: var(--radius-md);">
-                        <h3 style="color: var(--primary); margin-bottom: 0.5rem;">Credits</h3>
+                    <div style="text-align: center; padding: 1.5rem; background: var(--surface-elevated); border-radius: var(--radius-lg); border: 1px solid var(--border);">
+                        <h3 style="color: var(--primary); margin-bottom: 0.75rem;">Credits</h3>
+                        <p style="margin-bottom: 0.75rem; color: var(--text-secondary);">
+                            API Canvas is a modern HTTP client built for developers who need a simple yet powerful tool for API testing and exploration.
+                        </p>
                         <p>
-                            Made with ❤️ by <a href="https://github.com/Aliriyaj007" target="_blank" style="color: var(--primary); text-decoration: none;">Aliriyaj007</a>
+                            Made with ❤️ by <a href="https://github.com/Aliriyaj007" target="_blank" style="color: var(--primary); text-decoration: none; font-weight: 500;">Aliriyaj007</a>
                         </p>
                     </div>
                 </div>
@@ -577,7 +1112,7 @@
         </main>
 
         <!-- Toast -->
-        <div id="toast" class="toast hidden"></div>
+        <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
     </div>
 
     <script>
@@ -606,7 +1141,8 @@
                     settings: {
                         theme: 'light',
                         autoSave: true,
-                        autoFormat: true
+                        autoFormat: true,
+                        followSystemTheme: false
                     }
                 },
 
@@ -614,7 +1150,18 @@
                     try {
                         const saved = localStorage.getItem('apiCanvas');
                         if (saved) {
-                            this.data = JSON.parse(saved);
+                            const parsed = JSON.parse(saved);
+                            this.data = { ...this.data, ...parsed };
+                            
+                            // Migrate old data format if needed
+                            if (!parsed.settings) {
+                                this.data.settings = {
+                                    theme: parsed.theme || 'light',
+                                    autoSave: true,
+                                    autoFormat: true,
+                                    followSystemTheme: false
+                                };
+                            }
                         }
                     } catch (e) {
                         console.warn('Failed to load state:', e);
@@ -658,57 +1205,87 @@
                 themes: {
                     light: {
                         primary: '#1a73e8',
+                        'primary-dark': '#0d62d9',
                         surface: '#ffffff',
                         'surface-elevated': '#f8f9fa',
                         background: '#f5f7fa',
                         'text-primary': '#202124',
                         'text-secondary': '#5f6368',
-                        border: '#dadce0'
+                        'text-tertiary': '#9aa0a6',
+                        border: '#dadce0',
+                        success: '#34a853',
+                        warning: '#f9ab00',
+                        error: '#d93025'
                     },
                     dark: {
                         primary: '#8ab4f8',
+                        'primary-dark': '#7aa3f7',
                         surface: '#202124',
                         'surface-elevated': '#2d2e31',
                         background: '#171717',
                         'text-primary': '#e8eaed',
                         'text-secondary': '#9aa0a6',
-                        border: '#3c4043'
+                        'text-tertiary': '#5f6368',
+                        border: '#3c4043',
+                        success: '#34a853',
+                        warning: '#f9ab00',
+                        error: '#d93025'
                     },
                     midnight: {
                         primary: '#4d96ff',
+                        'primary-dark': '#3d86ff',
                         surface: '#0f3460',
                         'surface-elevated': '#1a1a2e',
                         background: '#16213e',
                         'text-primary': '#ffffff',
                         'text-secondary': '#a5b4cb',
-                        border: '#2d3a5a'
+                        'text-tertiary': '#7d8fb3',
+                        border: '#2d3a5a',
+                        success: '#34a853',
+                        warning: '#f9ab00',
+                        error: '#d93025'
                     },
                     emerald: {
                         primary: '#10b981',
+                        'primary-dark': '#0da876',
                         surface: '#ffffff',
                         'surface-elevated': '#f0fdf4',
                         background: '#ecfdf5',
                         'text-primary': '#064e3b',
                         'text-secondary': '#047857',
-                        border: '#a7f3d0'
+                        'text-tertiary': '#059669',
+                        border: '#a7f3d0',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        error: '#dc2626'
                     },
                     sunset: {
                         primary: '#f59e0b',
+                        'primary-dark': '#e6900a',
                         surface: '#ffffff',
                         'surface-elevated': '#fffbeb',
                         background: '#fef3c7',
                         'text-primary': '#78350f',
                         'text-secondary': '#92400e',
-                        border: '#fbbf24'
+                        'text-tertiary': '#b45309',
+                        border: '#fbbf24',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        error: '#dc2626'
                     },
                     gray: {
                         primary: '#6b7280',
+                        'primary-dark': '#5b6578',
                         surface: '#ffffff',
                         'surface-elevated': '#f9fafb',
                         background: '#f3f4f6',
                         'text-primary': '#111827',
                         'text-secondary': '#374151',
-                        border: '#d1d5db'
+                        'text-tertiary': '#6b7280',
+                        border: '#d1d5db',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        error: '#dc2626'
                     }
                 },
 
@@ -718,6 +1295,28 @@
                         document.documentElement.style.setProperty(`--${key}`, value);
                     });
                     State.update('settings.theme', themeName);
+                    
+                    // Update theme buttons active state
+                    document.querySelectorAll('.theme-btn').forEach(btn => {
+                        btn.classList.toggle('active', btn.dataset.theme === themeName);
+                    });
+                    
+                    // Update select element
+                    const themeSelector = document.getElementById('themeSelector');
+                    if (themeSelector) {
+                        themeSelector.value = themeName;
+                    }
+                },
+
+                initSystemTheme() {
+                    if (!State.data.settings.followSystemTheme) return;
+                    
+                    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    const systemTheme = prefersDark ? 'dark' : 'light';
+                    
+                    if (State.data.settings.theme !== systemTheme) {
+                        this.apply(systemTheme);
+                    }
                 }
             };
 
@@ -745,6 +1344,7 @@
                     this.elements.addParamBtn = document.getElementById('addParamBtn');
                     this.elements.addHeaderBtn = document.getElementById('addHeaderBtn');
                     this.elements.formatBodyBtn = document.getElementById('formatBodyBtn');
+                    this.elements.clearBodyBtn = document.getElementById('clearBodyBtn');
                     
                     // Response elements
                     this.elements.responseStatus = document.getElementById('responseStatus');
@@ -753,12 +1353,17 @@
                     this.elements.responseTime = document.getElementById('responseTime');
                     this.elements.responseBody = document.getElementById('responseBody');
                     this.elements.responseHeaders = document.getElementById('responseHeaders');
+                    this.elements.responseInfo = document.getElementById('responseInfo');
                     this.elements.copyResponseBtn = document.getElementById('copyResponseBtn');
+                    this.elements.downloadResponseBtn = document.getElementById('downloadResponseBtn');
                     
                     // Template elements
                     this.elements.templatesContainer = document.getElementById('templatesContainer');
                     this.elements.noTemplatesMessage = document.getElementById('noTemplatesMessage');
                     this.elements.saveTemplateBtn = document.getElementById('saveTemplateBtn');
+                    this.elements.searchTemplatesBtn = document.getElementById('searchTemplatesBtn');
+                    this.elements.templateSearch = document.getElementById('templateSearch');
+                    this.elements.searchContainer = document.getElementById('searchContainer');
                     
                     // Theme elements
                     this.elements.themeSelector = document.getElementById('themeSelector');
@@ -769,6 +1374,7 @@
                     this.elements.closeSettingsBtn = document.getElementById('closeSettingsBtn');
                     this.elements.autoSaveToggle = document.getElementById('autoSaveToggle');
                     this.elements.autoFormatToggle = document.getElementById('autoFormatToggle');
+                    this.elements.darkModeToggle = document.getElementById('darkModeToggle');
                     this.elements.exportBtn = document.getElementById('exportBtn');
                     this.elements.importBtn = document.getElementById('importBtn');
                     this.elements.clearBtn = document.getElementById('clearBtn');
@@ -783,6 +1389,21 @@
                     
                     // Theme buttons
                     this.elements.themeButtons = document.querySelectorAll('.theme-btn');
+                    
+                    // Add responsive classes
+                    this.addResponsiveClasses();
+                },
+
+                addResponsiveClasses() {
+                    // Add mobile/desktop classes for conditional content
+                    const isMobile = window.innerWidth < 768;
+                    document.body.classList.toggle('mobile', isMobile);
+                    document.body.classList.toggle('desktop', !isMobile);
+                    
+                    // Add orientation class
+                    const isPortrait = window.innerHeight > window.innerWidth;
+                    document.body.classList.toggle('portrait', isPortrait);
+                    document.body.classList.toggle('landscape', !isPortrait);
                 }
             };
 
@@ -801,6 +1422,7 @@
                     // Update settings
                     DOM.elements.autoSaveToggle.checked = data.settings.autoSave;
                     DOM.elements.autoFormatToggle.checked = data.settings.autoFormat;
+                    DOM.elements.darkModeToggle.checked = data.settings.followSystemTheme;
                     DOM.elements.themeSelector.value = data.settings.theme;
                     
                     // Render params and headers
@@ -818,10 +1440,10 @@
                         const div = document.createElement('div');
                         div.className = 'key-value-pair';
                         div.innerHTML = `
-                            <input type="text" placeholder="key" class="param-key" value="${param.key}" data-index="${index}">
-                            <input type="text" placeholder="value" class="param-value" value="${param.value}" data-index="${index}">
-                            <label style="display: flex; align-items: center; gap: 0.25rem;">
-                                <input type="checkbox" class="param-active" ${param.active ? 'checked' : ''} data-index="${index}">
+                            <input type="text" placeholder="key" class="param-key" value="${this.escapeHtml(param.key)}" data-index="${index}" aria-label="Parameter key ${index + 1}">
+                            <input type="text" placeholder="value" class="param-value" value="${this.escapeHtml(param.value)}" data-index="${index}" aria-label="Parameter value ${index + 1}">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <input type="checkbox" class="param-active" ${param.active ? 'checked' : ''} data-index="${index}" aria-label="Enable parameter ${index + 1}">
                                 <span style="font-size: 0.875rem;">Active</span>
                             </label>
                         `;
@@ -837,10 +1459,10 @@
                         const div = document.createElement('div');
                         div.className = 'key-value-pair';
                         div.innerHTML = `
-                            <input type="text" placeholder="Header" class="header-key" value="${header.key}" data-index="${index}">
-                            <input type="text" placeholder="Value" class="header-value" value="${header.value}" data-index="${index}">
-                            <label style="display: flex; align-items: center; gap: 0.25rem;">
-                                <input type="checkbox" class="header-active" ${header.active ? 'checked' : ''} data-index="${index}">
+                            <input type="text" placeholder="Header" class="header-key" value="${this.escapeHtml(header.key)}" data-index="${index}" aria-label="Header name ${index + 1}">
+                            <input type="text" placeholder="Value" class="header-value" value="${this.escapeHtml(header.value)}" data-index="${index}" aria-label="Header value ${index + 1}">
+                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <input type="checkbox" class="header-active" ${header.active ? 'checked' : ''} data-index="${index}" aria-label="Enable header ${index + 1}">
                                 <span style="font-size: 0.875rem;">Active</span>
                             </label>
                         `;
@@ -848,29 +1470,51 @@
                     });
                 },
 
-                renderTemplates() {
-                    const templates = State.data.templates;
+                renderTemplates(searchTerm = '') {
+                    let templates = State.data.templates;
+                    
+                    if (searchTerm) {
+                        const term = searchTerm.toLowerCase();
+                        templates = templates.filter(t => 
+                            t.name.toLowerCase().includes(term) ||
+                            t.url.toLowerCase().includes(term) ||
+                            t.method.toLowerCase().includes(term)
+                        );
+                    }
+                    
                     DOM.elements.templatesContainer.innerHTML = '';
                     
                     if (templates.length === 0) {
                         DOM.elements.noTemplatesMessage.classList.remove('hidden');
+                        DOM.elements.noTemplatesMessage.textContent = searchTerm 
+                            ? 'No templates match your search.'
+                            : 'No templates saved yet. Create your first template by clicking "Save Current" after making a request.';
                         return;
                     }
                     
                     DOM.elements.noTemplatesMessage.classList.add('hidden');
                     
                     templates.forEach((template, index) => {
+                        const originalIndex = State.data.templates.findIndex(t => 
+                            t.name === template.name && 
+                            t.url === template.url && 
+                            t.method === template.method
+                        );
+                        
                         const card = document.createElement('div');
                         card.className = 'template-card';
                         card.innerHTML = `
                             <div class="template-method">${template.method}</div>
-                            <div style="font-weight: 500; margin-bottom: 0.25rem;">${template.name}</div>
-                            <div style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis;">
-                                ${template.url}
+                            <div style="font-weight: 500; margin-bottom: 0.25rem; font-size: 0.95rem;">${this.escapeHtml(template.name)}</div>
+                            <div style="font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; margin-bottom: 0.5rem;">
+                                ${this.escapeHtml(template.url)}
                             </div>
-                            <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
-                                <button class="use-template" data-index="${index}" style="padding: 2px 8px; font-size: 0.75rem;">Use</button>
-                                <button class="delete-template" data-index="${index}" style="padding: 2px 8px; font-size: 0.75rem; background: var(--error); color: white; border: none; border-radius: var(--radius-sm);">Delete</button>
+                            <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: 0.75rem;">
+                                ${new Date(template.createdAt).toLocaleDateString()}
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; margin-top: auto;">
+                                <button class="use-template" data-index="${originalIndex}" style="padding: 6px 12px; font-size: 0.8rem; flex: 1;">Use</button>
+                                <button class="delete-template" data-index="${originalIndex}" style="padding: 6px 12px; font-size: 0.8rem; background: var(--error); color: white; border: none; border-radius: var(--radius-sm);">Delete</button>
                             </div>
                         `;
                         DOM.elements.templatesContainer.appendChild(card);
@@ -920,6 +1564,22 @@
                         headersText += `${key}: ${value}\n`;
                     }
                     DOM.elements.responseHeaders.textContent = headersText;
+                    
+                    // Update response info
+                    const info = `
+Status: ${response.status} ${response.statusText}
+Time: ${response.time}ms
+URL: ${State.data.request.url}
+Method: ${State.data.request.method}
+Date: ${new Date().toLocaleString()}
+                    `.trim();
+                    DOM.elements.responseInfo.textContent = info;
+                },
+
+                escapeHtml(text) {
+                    const div = document.createElement('div');
+                    div.textContent = text;
+                    return div.innerHTML;
                 }
             };
 
@@ -936,6 +1596,7 @@
                     // Show loading
                     DOM.elements.sendBtn.classList.add('loading');
                     DOM.elements.sendBtn.disabled = true;
+                    DOM.elements.sendBtn.textContent = 'Sending...';
                     
                     try {
                         const start = Date.now();
@@ -967,20 +1628,31 @@
                         // Build request config
                         const config = {
                             method: request.method,
-                            headers: headers
+                            headers: headers,
+                            mode: 'cors',
+                            cache: 'no-cache'
                         };
                         
                         // Add body for POST, PUT, PATCH
                         if (['POST', 'PUT', 'PATCH'].includes(request.method)) {
-                            if (request.body.type === 'json' && request.body.content.trim()) {
+                            if (request.body.content.trim()) {
                                 config.body = request.body.content;
+                                if (request.body.type === 'json' && !headers['Content-Type']) {
+                                    headers['Content-Type'] = 'application/json';
+                                }
                             }
                         }
                         
                         // Send request
                         const response = await fetch(url, config);
                         const time = Date.now() - start;
-                        const responseText = await response.text();
+                        
+                        let responseText;
+                        try {
+                            responseText = await response.text();
+                        } catch (e) {
+                            responseText = `[Binary content - ${response.headers.get('content-length') || 'unknown'} bytes]`;
+                        }
                         
                         // Update state
                         State.data.response = {
@@ -997,7 +1669,7 @@
                         
                         // Auto-save template
                         if (State.data.settings.autoSave && response.ok) {
-                            this.saveTemplate();
+                            setTimeout(() => this.saveTemplate(), 500);
                         }
                         
                     } catch (error) {
@@ -1012,17 +1684,28 @@
                     } finally {
                         DOM.elements.sendBtn.classList.remove('loading');
                         DOM.elements.sendBtn.disabled = false;
+                        DOM.elements.sendBtn.textContent = 'Send';
                         UI.update();
+                        
+                        // Scroll to response on mobile
+                        if (window.innerWidth < 768) {
+                            setTimeout(() => {
+                                document.getElementById('responsePanel').scrollIntoView({ 
+                                    behavior: 'smooth',
+                                    block: 'nearest'
+                                });
+                            }, 100);
+                        }
                     }
                 },
 
                 saveTemplate() {
                     const request = State.data.request;
-                    const name = prompt('Template name:', `${request.method} ${new URL(request.url).hostname}`);
+                    const name = prompt('Template name:', `${request.method} ${this.extractHostname(request.url)}`);
                     
-                    if (name) {
+                    if (name && name.trim()) {
                         State.data.templates.unshift({
-                            name: name,
+                            name: name.trim(),
                             method: request.method,
                             url: request.url,
                             queryParams: [...request.queryParams],
@@ -1037,6 +1720,14 @@
                     }
                 },
 
+                extractHostname(url) {
+                    try {
+                        return new URL(url).hostname;
+                    } catch {
+                        return 'request';
+                    }
+                },
+
                 formatBody() {
                     const body = State.data.request.body;
                     if (body.type === 'json' && body.content.trim()) {
@@ -1048,22 +1739,66 @@
                         } catch (e) {
                             this.showToast('Invalid JSON', 'error');
                         }
+                    } else if (body.type === 'xml' && body.content.trim()) {
+                        try {
+                            const formatted = this.formatXml(body.content);
+                            State.data.request.body.content = formatted;
+                            UI.update();
+                            this.showToast('XML formatted!');
+                        } catch (e) {
+                            this.showToast('Invalid XML', 'error');
+                        }
                     }
+                },
+
+                formatXml(xml) {
+                    // Simple XML formatting
+                    let formatted = '';
+                    let indent = '';
+                    const tokens = xml.split(/(>|<)/);
+                    
+                    tokens.forEach(token => {
+                        if (token === '<') {
+                            formatted += indent + token;
+                        } else if (token === '>') {
+                            formatted += token + '\n';
+                            if (formatted.trim().endsWith('</')) {
+                                indent = indent.substring(2);
+                            }
+                        } else if (token.startsWith('/')) {
+                            indent = indent.substring(2);
+                            formatted += indent + token;
+                        } else if (token.trim()) {
+                            formatted += indent + token;
+                            if (!token.includes('/')) {
+                                indent += '  ';
+                            }
+                        }
+                    });
+                    
+                    return formatted.trim();
                 },
 
                 showToast(message, type = 'success') {
                     const toast = DOM.elements.toast;
                     toast.textContent = message;
                     toast.className = 'toast';
+                    toast.classList.remove('error');
                     
                     if (type === 'error') {
-                        toast.style.borderLeftColor = 'var(--error)';
+                        toast.classList.add('error');
                     }
                     
                     toast.classList.remove('hidden');
+                    setTimeout(() => {
+                        toast.classList.add('show');
+                    }, 10);
                     
                     setTimeout(() => {
-                        toast.classList.add('hidden');
+                        toast.classList.remove('show');
+                        setTimeout(() => {
+                            toast.classList.add('hidden');
+                        }, 300);
                     }, 3000);
                 }
             };
@@ -1095,7 +1830,7 @@
                         reader.onload = (event) => {
                             try {
                                 const data = JSON.parse(event.target.result);
-                                State.data = data;
+                                State.data = { ...State.data, ...data };
                                 State.save();
                                 UI.update();
                                 Theme.apply(State.data.settings.theme);
@@ -1111,7 +1846,7 @@
                 },
 
                 clear() {
-                    if (confirm('Clear all templates and reset settings?')) {
+                    if (confirm('Are you sure you want to clear all templates and reset settings?')) {
                         State.data.templates = [];
                         State.save();
                         UI.renderTemplates();
@@ -1126,7 +1861,15 @@
                     // Load state and theme
                     State.load();
                     Theme.apply(State.data.settings.theme);
+                    Theme.initSystemTheme();
                     UI.update();
+                    
+                    // Listen for system theme changes
+                    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+                        if (State.data.settings.followSystemTheme) {
+                            Theme.initSystemTheme();
+                        }
+                    });
                     
                     // Tab switching
                     document.addEventListener('click', (e) => {
@@ -1139,13 +1882,19 @@
                             });
                             
                             // Show selected tab content
-                            document.getElementById(tabId + 'Tab').classList.add('active');
+                            const tabContent = document.getElementById(tabId + 'Tab');
+                            if (tabContent) {
+                                tabContent.classList.add('active');
+                            }
                             
                             // Update tab active state
                             document.querySelectorAll('.tab').forEach(t => {
                                 t.classList.remove('active');
                             });
                             e.target.classList.add('active');
+                            
+                            // Prevent default for anchor tabs
+                            e.preventDefault();
                         }
                     });
                     
@@ -1154,11 +1903,10 @@
                         Theme.apply(e.target.value);
                     });
                     
-                    document.querySelectorAll('.theme-btn').forEach(btn => {
+                    DOM.elements.themeButtons.forEach(btn => {
                         btn.addEventListener('click', (e) => {
                             const theme = e.target.dataset.theme;
                             Theme.apply(theme);
-                            DOM.elements.themeSelector.value = theme;
                         });
                     });
                     
@@ -1200,13 +1948,41 @@
                     
                     DOM.elements.formatBodyBtn.addEventListener('click', () => Request.formatBody());
                     
+                    DOM.elements.clearBodyBtn.addEventListener('click', () => {
+                        State.data.request.body.content = '';
+                        UI.update();
+                        Request.showToast('Body cleared');
+                    });
+                    
                     DOM.elements.copyResponseBtn.addEventListener('click', () => {
                         navigator.clipboard.writeText(State.data.response.body)
                             .then(() => Request.showToast('Copied to clipboard!'))
                             .catch(() => Request.showToast('Failed to copy', 'error'));
                     });
                     
+                    DOM.elements.downloadResponseBtn.addEventListener('click', () => {
+                        const blob = new Blob([State.data.response.body], { type: 'text/plain' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `response-${Date.now()}.txt`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        Request.showToast('Response downloaded!');
+                    });
+                    
                     DOM.elements.saveTemplateBtn.addEventListener('click', () => Request.saveTemplate());
+                    
+                    DOM.elements.searchTemplatesBtn.addEventListener('click', () => {
+                        DOM.elements.searchContainer.classList.toggle('hidden');
+                        if (!DOM.elements.searchContainer.classList.contains('hidden')) {
+                            DOM.elements.templateSearch.focus();
+                        }
+                    });
+                    
+                    DOM.elements.templateSearch.addEventListener('input', (e) => {
+                        UI.renderTemplates(e.target.value);
+                    });
                     
                     // Settings toggles
                     DOM.elements.autoSaveToggle.addEventListener('change', (e) => {
@@ -1215,6 +1991,13 @@
                     
                     DOM.elements.autoFormatToggle.addEventListener('change', (e) => {
                         State.update('settings.autoFormat', e.target.checked);
+                    });
+                    
+                    DOM.elements.darkModeToggle.addEventListener('change', (e) => {
+                        State.update('settings.followSystemTheme', e.target.checked);
+                        if (e.target.checked) {
+                            Theme.initSystemTheme();
+                        }
                     });
                     
                     // Data management
@@ -1226,19 +2009,37 @@
                     DOM.elements.settingsBtn.addEventListener('click', () => {
                         DOM.elements.settingsPanel.classList.remove('hidden');
                         DOM.elements.guidePanel.classList.add('hidden');
+                        if (window.innerWidth < 768) {
+                            DOM.elements.settingsPanel.classList.add('fullscreen');
+                        }
                     });
                     
                     DOM.elements.closeSettingsBtn.addEventListener('click', () => {
                         DOM.elements.settingsPanel.classList.add('hidden');
+                        DOM.elements.settingsPanel.classList.remove('fullscreen');
                     });
                     
                     DOM.elements.guideBtn.addEventListener('click', () => {
                         DOM.elements.guidePanel.classList.remove('hidden');
                         DOM.elements.settingsPanel.classList.add('hidden');
+                        if (window.innerWidth < 768) {
+                            DOM.elements.guidePanel.classList.add('fullscreen');
+                        }
                     });
                     
                     DOM.elements.closeGuideBtn.addEventListener('click', () => {
                         DOM.elements.guidePanel.classList.add('hidden');
+                        DOM.elements.guidePanel.classList.remove('fullscreen');
+                    });
+                    
+                    // Close panels on escape
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape') {
+                            DOM.elements.settingsPanel.classList.add('hidden');
+                            DOM.elements.guidePanel.classList.add('hidden');
+                            DOM.elements.settingsPanel.classList.remove('fullscreen');
+                            DOM.elements.guidePanel.classList.remove('fullscreen');
+                        }
                     });
                     
                     // Keyboard shortcuts
@@ -1265,6 +2066,15 @@
                         if ((e.ctrlKey || e.metaKey) && e.key === 'o') {
                             e.preventDefault();
                             DOM.elements.settingsBtn.click();
+                        }
+                        
+                        // Ctrl+F to search templates
+                        if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+                            e.preventDefault();
+                            DOM.elements.searchTemplatesBtn.click();
+                            if (!DOM.elements.searchContainer.classList.contains('hidden')) {
+                                DOM.elements.templateSearch.focus();
+                            }
                         }
                     });
                     
@@ -1328,7 +2138,7 @@
                         
                         if (e.target.classList.contains('delete-template')) {
                             const index = parseInt(e.target.dataset.index);
-                            if (confirm('Delete this template?')) {
+                            if (confirm('Are you sure you want to delete this template?')) {
                                 State.data.templates.splice(index, 1);
                                 State.save();
                                 UI.renderTemplates();
@@ -1337,10 +2147,32 @@
                         }
                     });
                     
+                    // Handle window resize
+                    let resizeTimeout;
+                    window.addEventListener('resize', () => {
+                        clearTimeout(resizeTimeout);
+                        resizeTimeout = setTimeout(() => {
+                            DOM.addResponsiveClasses();
+                            
+                            // Adjust fullscreen panels on orientation change
+                            if (window.innerWidth >= 768) {
+                                DOM.elements.settingsPanel.classList.remove('fullscreen');
+                                DOM.elements.guidePanel.classList.remove('fullscreen');
+                            }
+                        }, 100);
+                    });
+                    
+                    // Handle orientation change
+                    window.addEventListener('orientationchange', () => {
+                        setTimeout(() => {
+                            DOM.addResponsiveClasses();
+                        }, 100);
+                    });
+                    
                     // Initial welcome
                     setTimeout(() => {
-                        Request.showToast('API Canvas Ready!');
-                    }, 500);
+                        Request.showToast('Welcome to API Canvas!');
+                    }, 1000);
                 }
             };
 
@@ -1348,6 +2180,19 @@
             function init() {
                 DOM.init();
                 Events.init();
+                
+                // Add CSS for mobile/desktop text
+                const style = document.createElement('style');
+                style.textContent = `
+                    .mobile-only { display: none; }
+                    .desktop-only { display: inline; }
+                    
+                    @media (max-width: 767px) {
+                        .mobile-only { display: inline; }
+                        .desktop-only { display: none; }
+                    }
+                `;
+                document.head.appendChild(style);
             }
 
             // Start app
